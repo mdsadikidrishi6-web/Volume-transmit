@@ -1,0 +1,9 @@
+{
+  "name": "purecast-audio",
+  "version": "1.0.0",
+  "description": "Stream ONLY tab/system audio from a Chromebook to a phone over WebRTC",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" },
+  "license": "MIT"
+}

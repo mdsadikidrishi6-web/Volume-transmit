@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c14">
+<title>PureCast Audio</title>
+<style>
+  :root{
+    --bg:#0a0c14; --ink:#eef1ff; --dim:#97a0c4; --line:rgba(255,255,255,.12);
+    --glass:rgba(255,255,255,.07); --cyan:#4de3ff; --violet:#9b7bff; --ok:#3ddc97; --warn:#ffb84d; --bad:#ff5d73;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{min-height:100%}
+  body{
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg);
+    padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));
+    background-image:
+      radial-gradient(60vmax 60vmax at 10% -10%, rgba(77,227,255,.20), transparent 60%),
+      radial-gradient(55vmax 55vmax at 110% 20%, rgba(155,123,255,.22), transparent 60%),
+      radial-gradient(50vmax 50vmax at 40% 120%, rgba(61,220,151,.10), transparent 60%);
+    background-attachment:fixed;
+  }
+  main{max-width:560px;margin:0 auto;display:grid;gap:16px}
+  h1{font-size:1.6rem;letter-spacing:-.02em;font-weight:700}
+  h1 span{color:var(--cyan)}
+  h2{font-size:1.05rem;font-weight:650}
+  p.sub{color:var(--dim);font-size:.95rem}
+  .glass{
+    background:var(--glass); border:1px solid var(--line); border-radius:22px; padding:20px;
+    backdrop-filter:blur(22px) saturate(140%); -webkit-backdrop-filter:blur(22px) saturate(140%);
+    box-shadow:0 10px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .stack{display:grid;gap:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .space{justify-content:space-between}
+  button{
+    font:inherit;font-weight:650;color:#06121a;border:0;border-radius:14px;padding:14px 18px;cursor:pointer;
+    background:linear-gradient(135deg,var(--cyan),#7ab8ff 60%,var(--violet)); min-height:48px;
+  }
+  button:hover{filter:brightness(1.08)} button:active{transform:scale(.985)}
+  button.ghost{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line)}
+  button.danger{background:linear-gradient(135deg,#ff7a8c,var(--bad));color:#1b0408}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.big{width:100%;min-height:84px;font-size:1.25rem;border-radius:20px}
+  :focus-visible{outline:3px solid #fff;outline-offset:2px}
+  input[type=text]{
+    font:inherit;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px;width:100%;min-height:48px;
+  }
+  input.code{font-size:1.8rem;letter-spacing:.4em;text-align:center;text-transform:uppercase;font-weight:700}
+  label{font-size:.85rem;color:var(--dim);display:block;margin-bottom:6px}
+  .code-display{
+    font-size:3.4rem;font-weight:800;letter-spacing:.28em;text-align:center;padding-left:.28em;
+    background:linear-gradient(135deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent;
+    font-variant-numeric:tabular-nums;
+  }
+  .qr{background:#fff;border-radius:16px;padding:10px;width:min(240px,70vw);margin:0 auto;line-height:0}
+  .qr svg{width:100%;height:auto}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;font-weight:600;font-size:.92rem;
+    background:rgba(255,255,255,.08);border:1px solid var(--line)}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--dim)}
+  .live .dot{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+  .wait .dot{background:var(--warn);box-shadow:0 0 12px var(--warn)}
+  .err .dot{background:var(--bad);box-shadow:0 0 12px var(--bad)}
+  .meter-wrap{background:rgba(0,0,0,.38);border:1px solid var(--line);border-radius:16px;padding:10px;display:grid;gap:8px}
+  canvas{width:100%;height:84px;display:block}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--cyan),var(--violet));transition:width .06s linear}
+  .alert{border-radius:14px;padding:14px 16px;border:1px solid rgba(255,184,77,.5);background:rgba(255,184,77,.12);color:#ffe2b3}
+  .alert.bad{border-color:rgba(255,93,115,.55);background:rgba(255,93,115,.12);color:#ffd0d6}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat{background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}
+  .stat small{color:var(--dim);font-size:.75rem}
+  input[type=range]{width:100%;height:36px;accent-color:var(--cyan)}
+  .mic-note{font-size:.85rem;color:var(--dim)}
+  .mic-note b{color:var(--ok)}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="row space">
+    <div><h1>Pure<span>Cast</span> Audio</h1><p class="sub">Chromebook sound to your phone. Microphone never used.</p></div>
+  </header>
+
+  <!-- HOME -->
+  <section id="home" class="stack">
+    <div class="glass stack" id="homeSender">
+      <h2>On the Chromebook</h2>
+      <p class="sub">Share a tab or the whole screen with audio, and get a code for your phone.</p>
+      <button id="goSender">Start a room</button>
+    </div>
+    <div class="glass stack">
+      <h2>On the phone</h2>
+      <div><label for="joinCode">Room code</label><input id="joinCode" class="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></div>
+      <div id="serverRow" hidden><label for="serverIn">Server address (Chromebook IP and port)</label><input id="serverIn" type="text" inputmode="url" autocapitalize="off" placeholder="192.168.1.20:3000"></div>
+      <button id="goReceiver">Connect</button>
+    </div>
+  </section>
+
+  <!-- SENDER -->
+  <section id="sender" class="stack" hidden>
+    <div id="secureWarn" class="alert bad" hidden>
+      Screen capture needs a secure page. Open this app at <b>http://localhost:3000</b> on the Chromebook (not the IP address), or serve it over HTTPS.
+    </div>
+    <div id="noAudioWarn" class="alert" hidden>
+      <b>No audio was shared.</b> In the Chrome picker, choose a <b>Chrome Tab</b> (or <b>Entire Screen</b>) and switch on <b>Also share tab audio</b> / <b>Also share system audio</b>, then try again.
+    </div>
+    <div class="glass stack" id="sIdle">
+      <h2>Share your audio</h2>
+      <p class="sub">The video is thrown away the moment you share. Only the audio track is sent.</p>
+      <button id="startBtn">Start Audio Share</button>
+      <p class="mic-note"><b>Mic: off.</b> This app never asks for microphone access.</p>
+    </div>
+    <div class="glass stack" id="sLive" hidden>
+      <div class="row space">
+        <span class="pill wait" id="sPill"><i class="dot"></i><span id="sPillTxt">Waiting for phone</span></span>
+        <span class="pill" id="sPeers">0 phones</span>
+      </div>
+      <div><p class="sub" style="text-align:center">Room code</p><div class="code-display" id="roomCode">----</div></div>
+      <div class="qr" id="qr"></div>
+      <div><label for="hostIn">Phone connects to (edit if the QR does not open)</label><input id="hostIn" type="text" inputmode="url" autocapitalize="off"></div>
+      <div class="meter-wrap"><canvas id="sCanvas" width="600" height="120"></canvas><div class="bar"><i id="sBar"></i></div></div>
+      <div class="row">
+        <button class="ghost" id="muteBtn" style="flex:1">Mute stream</button>
+        <button class="danger" id="stopBtn" style="flex:1">Stop</button>
+      </div>
+    </div>
+    <button class="ghost" id="sBack">Back</button>
+  </section>
+
+  <!-- RECEIVER -->
+  <section id="receiver" class="stack" hidden>
+    <div class="glass stack">
+      <div class="row space">
+        <span class="pill wait" id="rPill"><i class="dot"></i><span id="rPillTxt">Connecting</span></span>
+        <span class="pill" id="rRoom">Room ----</span>
+      </div>
+      <div id="rMsg" class="alert bad" hidden></div>
+      <button class="big" id="playBtn">Tap to Unmute &amp; Play</button>
+      <div><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="1"></div>
+      <div class="meter-wrap"><canvas id="rCanvas" width="600" height="120"></canvas><div class="bar"><i id="rBar"></i></div></div>
+      <div class="stats">
+        <div class="stat"><b id="stLat">--</b><small>est. delay ms</small></div>
+        <div class="stat"><b id="stJit">--</b><small>jitter ms</small></div>
+        <div class="stat"><b id="stRtt">--</b><small>round trip ms</small></div>
+        <div class="stat"><b id="stBuf">--</b><small>buffer ms</small></div>
+        <div class="stat"><b id="stLoss">--</b><small>lost packets</small></div>
+        <div class="stat"><b id="stKbps">--</b><small>kbps</small></div>
+      </div>
+    </div>
+    <button class="ghost" id="rBack">Leave room</button>
+  </section>
+</main>
+<audio id="audio" playsinline></audio>
+
+<script src="qrcode.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const isApp = !!window.Capacitor;               // running inside the Android APK wrapper
+const ICE = [{ urls: 'stun:stun.l.google.com:19302' }]; // optional; same-Wi-Fi works via host candidates
+const show = (id) => ['home', 'sender', 'receiver'].forEach((v) => ($('#' + v).hidden = v !== id));
+
+// ---------- signaling client (auto-reconnect) ----------
+function serverBase() { return isApp ? (localStorage.pcServer || '') : location.host; }
+function wsUrl() {
+  const secure = !isApp && location.protocol === 'https:';
+  return (secure ? 'wss://' : 'ws://') + serverBase() + '/ws';
+}
+function Signal(onmsg, onstate) {
+  let ws, closed = false, tries = 0;
+  function open() {
+    try { ws = new WebSocket(wsUrl()); } catch { onstate('closed'); return setTimeout(open, 2000); }
+    ws.onopen = () => { tries = 0; onstate('open'); };
+    ws.onmessage = (e) => onmsg(JSON.parse(e.data));
+    ws.onclose = () => { if (closed) return; onstate('closed'); setTimeout(open, Math.min(800 * ++tries, 5000)); };
+    ws.onerror = () => {};
+  }
+  open();
+  return { send: (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o)), close: () => { closed = true; ws && ws.close(); } };
+}
+
+// ---------- Opus tuning (low latency, high-quality stereo) ----------
+function tuneOpus(sdp) {
+  const m = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/);
+  if (!m) return sdp;
+  const pt = m[1];
+  const params = 'minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=128000;maxplaybackrate=48000;cbr=0;usedtx=0';
+  const re = new RegExp('a=fmtp:' + pt + ' .*');
+  if (re.test(sdp)) return sdp.replace(re, 'a=fmtp:' + pt + ' ' + params);
+  return sdp.replace(m[0], m[0] + '\r\na=fmtp:' + pt + ' ' + params);
+}
+
+// ---------- waveform + level meter (Web Audio AnalyserNode) ----------
+function startMeter(analyser, canvas, bar) {
+  const buf = new Uint8Array(analyser.fftSize), c = canvas.getContext('2d');
+  let raf, peak = 0;
+  (function loop() {
+    analyser.getByteTimeDomainData(buf);
+    const W = canvas.width, H = canvas.height;
+    c.clearRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#4de3ff'); g.addColorStop(1, '#9b7bff');
+    c.lineWidth = 3; c.strokeStyle = g; c.beginPath();
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const v = (buf[i] - 128) / 128; sum += v * v;
+      const x = (i / (buf.length - 1)) * W, y = H / 2 + v * H * 0.46;
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.stroke();
+    const rms = Math.sqrt(sum / buf.length);
+    peak = Math.max(rms, peak * 0.92);
+    bar.style.width = Math.min(100, Math.pow(peak, 0.55) * 140) + '%';
+    raf = requestAnimationFrame(loop);
+  })();
+  return () => { cancelAnimationFrame(raf); bar.style.width = '0'; };
+}
+
+/* =====================================================================
+   SENDER  (Chromebook)
+   ===================================================================== */
+const S = { stream: null, track: null, ctx: null, stopMeter: null, sig: null, code: null, peers: new Map(), hostPort: '' };
+
+$('#goSender').onclick = () => { show('sender'); if (!window.isSecureContext) $('#secureWarn').hidden = false; };
+$('#sBack').onclick = () => { stopSender(); show('home'); };
+$('#startBtn').onclick = startShare;
+$('#stopBtn').onclick = stopSender;
+$('#muteBtn').onclick = () => {
+  if (!S.track) return;
+  S.track.enabled = !S.track.enabled;
+  $('#muteBtn').textContent = S.track.enabled ? 'Mute stream' : 'Unmute stream';
+};
+
+async function startShare() {
+  $('#noAudioWarn').hidden = true;
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    $('#secureWarn').hidden = false; return;
+  }
+  let stream;
+  try {
+    // Display capture only. getUserMedia (microphone) is never called anywhere in this app.
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000 },
+      systemAudio: 'include',
+      selfBrowserSurface: 'exclude',
+    });
+  } catch (e) { return; } // user cancelled the picker
+
+  stream.getVideoTracks().forEach((t) => { t.stop(); stream.removeTrack(t); });  // discard video immediately
+  const track = stream.getAudioTracks()[0];
+  if (!track) { $('#noAudioWarn').hidden = false; return; }
+
+  track.contentHint = 'music';
+  track.onended = stopSender;           // user clicked "Stop sharing" in Chrome
+  S.stream = new MediaStream([track]); S.track = track;
+
+  // analyser (NOT connected to speakers, so no echo)
+  S.ctx = new AudioContext({ latencyHint: 'interactive' });
+  const an = S.ctx.createAnalyser(); an.fftSize = 1024;
+  S.ctx.createMediaStreamSource(S.stream).connect(an);
+  S.stopMeter = startMeter(an, $('#sCanvas'), $('#sBar'));
+
+  $('#sIdle').hidden = true; $('#sLive').hidden = false;
+  $('#muteBtn').textContent = 'Mute stream';
+  openRoom();
+}
+
+async function openRoom() {
+  let host = location.host;
+  if (/^(localhost|127\.0\.0\.1)/.test(location.hostname)) {
+    try { const i = await (await fetch('/api/info')).json(); if (i.ips[0]) host = i.ips[0] + ':' + i.port; } catch {}
+  }
+  S.hostPort = host;
+  $('#hostIn').value = host;
+  $('#hostIn').oninput = () => { S.hostPort = $('#hostIn').value.trim(); drawQR(); };
+
+  S.sig = Signal(onSenderMsg, (st) => { if (st === 'open') S.sig.send({ t: 'create', code: S.code }); });
+}
+
+function drawQR() {
+  if (!S.code) return;
+  const url = location.protocol + '//' + S.hostPort + '/?room=' + S.code;
+  const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+  $('#qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 1, scalable: true });
+  $('#qr').title = url;
+}
+
+async function onSenderMsg(m) {
+  if (m.t === 'created') { S.code = m.code; $('#roomCode').textContent = m.code; drawQR(); }
+  else if (m.t === 'peer') addPeer(m.id);
+  else if (m.t === 'peer-left') closePeer(m.id);
+  else if (m.t === 'signal') {
+    const pc = S.peers.get(m.from); if (!pc) return;
+    try {
+      if (m.data.sdp) await pc.setRemoteDescription(m.data.sdp);
+      else if (m.data.candidate) await pc.addIceCandidate(m.data.candidate);
+    } catch (e) { console.warn(e); }
+  }
+}
+
+async function addPeer(id) {
+  closePeer(id);
+  const pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' });
+  S.peers.set(id, pc);
+  const tr = pc.addTransceiver(S.track, { direction: 'sendonly', streams: [S.stream] });
+  pc.onicecandidate = (e) => e.candidate && S.sig.send({ t: 'signal', to: id, data: { candidate: e.candidate } });
+  pc.onconnectionstatechange = refreshPeers;
+  const offer = await pc.createOffer();
+  offer.sdp = tuneOpus(offer.sdp);
+  await pc.setLocalDescription(offer);
+  S.sig.send({ t: 'signal', to: id, data: { sdp: pc.localDescription } });
+  try {
+    const p = tr.sender.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = 128000; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high';
+    await tr.sender.setParameters(p);
+  } catch {}
+  refreshPeers();
+}
+function closePeer(id) { const pc = S.peers.get(id); if (pc) { pc.onconnectionstatechange = null; pc.close(); S.peers.delete(id); } refreshPeers(); }
+function refreshPeers() {
+  const live = [...S.peers.values()].filter((p) => p.connectionState === 'connected').length;
+  $('#sPeers').textContent = live + (live === 1 ? ' phone' : ' phones');
+  const pill = $('#sPill');
+  pill.className = 'pill ' + (live ? 'live' : 'wait');
+  $('#sPillTxt').textContent = live ? 'Phone connected' : (S.peers.size ? 'Phone connecting' : 'Waiting for phone');
+}
+function stopSender() {
+  if (S.stopMeter) S.stopMeter();
+  S.peers.forEach((pc) => pc.close()); S.peers.clear();
+  if (S.sig) S.sig.close();
+  if (S.track) { S.track.onended = null; S.track.stop(); }
+  if (S.ctx) S.ctx.close().catch(() => {});
+  Object.assign(S, { stream: null, track: null, ctx: null, stopMeter: null, sig: null, code: null });
+  $('#sIdle').hidden = false; $('#sLive').hidden = true;
+}
+
+/* =====================================================================
+   RECEIVER  (phone)
+   ===================================================================== */
+const R = { sig: null, pc: null, code: null, ctx: null, analyser: null, stopMeter: null, playing: false, chain: Promise.resolve(), last: null, statTimer: null, wake: null };
+const audio = $('#audio');
+
+function setState(kind, txt) { $('#rPill').className = 'pill ' + kind; $('#rPillTxt').textContent = txt; }
+function setMsg(t) { $('#rMsg').hidden = !t; $('#rMsg').textContent = t || ''; }
+
+$('#serverRow').hidden = !isApp;
+$('#serverIn').value = localStorage.pcServer || '';
+$('#goReceiver').onclick = () => {
+  const code = $('#joinCode').value.trim().toUpperCase();
+  if (code.length !== 4) { $('#joinCode').focus(); return; }
+  if (isApp) {
+    const sv = $('#serverIn').value.trim().replace(/^https?:\/\//, '').replace(/\/$/, '');
+    if (!sv) { $('#serverIn').focus(); return; }
+    localStorage.pcServer = sv;
+  }
+  joinRoom(code);
+};
+$('#joinCode').addEventListener('input', (e) => (e.target.value = e.target.value.toUpperCase()));
+$('#rBack').onclick = leaveRoom;
+$('#vol').oninput = (e) => (audio.volume = +e.target.value);
+
+function joinRoom(code) {
+  R.code = code; show('receiver');
+  $('#rRoom').textContent = 'Room ' + code;
+  setState('wait', 'Connecting'); setMsg('');
+  R.sig = Signal(onReceiverMsg, (st) => {
+    if (st === 'open') R.sig.send({ t: 'join', code });
+    else setState('wait', 'Reconnecting');
+  });
+}
+
+function onReceiverMsg(m) {
+  if (m.t === 'joined') setState('wait', m.senderOnline ? 'Connecting' : 'Waiting for Chromebook');
+  else if (m.t === 'error') { setMsg(m.msg); setState('err', 'Not connected'); }
+  else if (m.t === 'sender-left') { setState('wait', 'Reconnecting'); setMsg('The Chromebook went offline. Waiting for it to come back.'); }
+  else if (m.t === 'sender-back') setMsg('');
+  else if (m.t === 'signal') R.chain = R.chain.then(() => handleSignal(m.data)).catch((e) => console.warn(e));
+}
+
+async function handleSignal(d) {
+  if (d.sdp) {
+    if (R.pc) { R.pc.onconnectionstatechange = null; R.pc.close(); }
+    const pc = R.pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' });
+    pc.onicecandidate = (e) => e.candidate && R.sig.send({ t: 'signal', data: { candidate: e.candidate } });
+    pc.ontrack = (e) => {
+      try { e.receiver.jitterBufferTarget = 0; } catch {}
+      try { e.receiver.playoutDelayHint = 0; } catch {}
+      audio.srcObject = e.streams[0] || new MediaStream([e.track]);
+      audio.muted = !R.playing;
+      audio.play().catch(() => {});
+      attachAnalyser();
+    };
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      if (s === 'connected') { setState('live', 'Live'); setMsg(''); }
+      else if (s === 'disconnected') setState('wait', 'Reconnecting');
+      else if (s === 'failed') { setState('wait', 'Reconnecting'); setTimeout(() => R.sig && R.sig.send({ t: 'join', code: R.code }), 500); }
+    };
+    await pc.setRemoteDescription(d.sdp);
+    const ans = await pc.createAnswer();
+    ans.sdp = tuneOpus(ans.sdp);
+    await pc.setLocalDescription(ans);
+    R.sig.send({ t: 'signal', data: { sdp: pc.localDescription } });
+    clearInterval(R.statTimer); R.last = null; R.statTimer = setInterval(pollStats, 1000);
+  } else if (d.candidate && R.pc) {
+    await R.pc.addIceCandidate(d.candidate);
+  }
+}
+
+function attachAnalyser() {
+  if (!R.ctx || !audio.srcObject || R.analyser) return;
+  R.analyser = R.ctx.createAnalyser(); R.analyser.fftSize = 1024;
+  R.ctx.createMediaStreamSource(audio.srcObject).connect(R.analyser);   // analysis only; sound plays via <audio>
+  R.stopMeter = startMeter(R.analyser, $('#rCanvas'), $('#rBar'));
+}
+
+$('#playBtn').onclick = async () => {
+  if (!R.playing) {
+    R.ctx = R.ctx || new AudioContext({ latencyHint: 'interactive' });
+    await R.ctx.resume();
+    audio.muted = false; audio.volume = +$('#vol').value;
+    try { await audio.play(); } catch (e) { setMsg('Could not start playback: ' + e.message); return; }
+    R.playing = true; attachAnalyser();
+    $('#playBtn').textContent = 'Playing. Tap to mute';
+    if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: 'PureCast Audio', artist: 'Live from your Chromebook' });
+    try { R.wake = await navigator.wakeLock.request('screen'); } catch {}
+  } else {
+    R.playing = false; audio.muted = true; $('#playBtn').textContent = 'Tap to Unmute & Play';
+  }
+};
+
+async function pollStats() {
+  const pc = R.pc; if (!pc) return;
+  const rep = await pc.getStats(); let rtt = null;
+  rep.forEach((r) => {
+    if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded' && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime * 1000;
+    if (r.type === 'inbound-rtp' && r.kind === 'audio') {
+      const buf = r.jitterBufferEmittedCount ? (r.jitterBufferDelay / r.jitterBufferEmittedCount) * 1000 : null;
+      let kbps = null;
+      if (R.last) kbps = ((r.bytesReceived - R.last.b) * 8) / ((r.timestamp - R.last.t)); // bits/ms = kbps
+      R.last = { b: r.bytesReceived, t: r.timestamp };
+      $('#stJit').textContent = r.jitter != null ? (r.jitter * 1000).toFixed(1) : '--';
+      $('#stBuf').textContent = buf != null ? buf.toFixed(0) : '--';
+      $('#stLoss').textContent = r.packetsLost ?? '--';
+      $('#stKbps').textContent = kbps != null ? kbps.toFixed(0) : '--';
+      R.buf = buf;
+    }
+  });
+  $('#stRtt').textContent = rtt != null ? rtt.toFixed(0) : '--';
+  $('#stLat').textContent = (rtt != null && R.buf != null) ? (rtt / 2 + R.buf + 20).toFixed(0) : '--';
+}
+
+function leaveRoom() {
+  clearInterval(R.statTimer);
+  if (R.sig) R.sig.close();
+  if (R.pc) R.pc.close();
+  if (R.stopMeter) R.stopMeter();
+  if (R.wake) R.wake.release().catch(() => {});
+  audio.srcObject = null;
+  Object.assign(R, { sig: null, pc: null, analyser: null, stopMeter: null, playing: false });
+  $('#playBtn').textContent = 'Tap to Unmute & Play';
+  history.replaceState(null, '', location.pathname);
+  show('home');
+}
+
+/* ---------- boot ---------- */
+(function boot() {
+  const room = new URLSearchParams(location.search).get('room');
+  if (isApp) $('#homeSender').hidden = true;            // APK is receiver-only
+  if (room && !isApp) { joinRoom(room.toUpperCase().slice(0, 4)); }
+  else show('home');
+})();
+</script>
+</body>
+</html>

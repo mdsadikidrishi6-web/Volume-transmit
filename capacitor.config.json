@@ -1,0 +1,6 @@
+{
+  "appId": "com.purecast.audio",
+  "appName": "PureCast Audio",
+  "webDir": "www",
+  "server": { "androidScheme": "http", "cleartext": true }
+}
